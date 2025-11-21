@@ -1,0 +1,1278 @@
+{
+	"info": {
+		"_postman_id": "f5300624-76e7-4c1a-8286-a8c26076ade2",
+		"name": "[PRODUCT] Studio - [superadmin creation]",
+		"description": "This Postman collection, named \"Studio - superadmin creation\" provides the way for creating superadmin credential to be used in the studio. Once it has been gathered, the user can generate admin or operator credentials through the studio frontend.\n\nThere are 3 environments:\n\n- Studio superadmin \\[dev\\]\n    \n- Studio superadmin \\[staging\\]\n    \n- Studio superadmin \\[pro\\]\n    \n\nImportant: private key for production is not in the environment. You need to setup it manually taking the right value from the Keepass. Once used please removed from the environment for not being syncronized to Postman Cloud",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "47347947",
+		"_collection_link": "https://validatedid-testing.postman.co/workspace/VIDIdentity~f41571a9-77be-4ac8-89e4-4e67ffbd0f3c/collection/47347947-f5300624-76e7-4c1a-8286-a8c26076ade2?action=share&source=collection_link&creator=47347947"
+	},
+	"item": [
+		{
+			"name": "Create Presentation Template",
+			"item": [
+				{
+					"name": "Lib Install",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code should be 200\", function () {",
+									"    pm.response.to.have.status(200)",
+									"    pm.environment.set(\"pmlib_code\", pm.response.text())",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									""
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": ""
+						},
+						"url": {
+							"raw": "https://joolfe.github.io/postman-util-lib/dist/bundle.js",
+							"protocol": "https",
+							"host": [
+								"joolfe",
+								"github",
+								"io"
+							],
+							"path": [
+								"postman-util-lib",
+								"dist",
+								"bundle.js"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Client Assertion",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Loading the library",
+									"eval(pm.environment.get('pmlib_code'))",
+									"",
+									"",
+									"let pemPrv = pm.environment.get('pem_prv');",
+									"let pemPub = pm.environment.get('pem_pub');",
+									"",
+									"let jwkPrv = pmlib.rs.KEYUTIL.getKey(pemPrv)",
+									"let jwkPub = pmlib.rs.KEYUTIL.getKey(pemPub)",
+									"",
+									"let payload = {",
+									"    'iss': pm.environment.get('integrator_key_id'),",
+									"    'sub': pm.environment.get('integrator_key_id'),",
+									"    'aud': 'auth-service',",
+									"  }",
+									"let jwt = pmlib.jwtSign(jwk = jwkPrv, payload = payload, header = {}, exp = 600, alg = 'RS256')",
+									"pm.environment.set('client_assertion', jwt);",
+									"console.log(jwt)"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://joolfe.github.io/postman-util-lib/dist/fakeresponse.json",
+							"protocol": "https",
+							"host": [
+								"joolfe",
+								"github",
+								"io"
+							],
+							"path": [
+								"postman-util-lib",
+								"dist",
+								"fakeresponse.json"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Authentication",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var responseBody = pm.response.json();",
+									"pm.environment.set('access_token', responseBody.access_token);"
+								],
+								"type": "text/javascript"
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									""
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"clientAssertion\": \"{{client_assertion}}\",\n    \"grantType\": \"client_credentials\",\n    \"clientAssertionType\": \"urn:ietf:params:oauth:client-assertion-type:jwt-bearer\",\n    \"scope\": \"studio\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{auth-service_base_path}}/authentication",
+							"host": [
+								"{{auth-service_base_path}}"
+							],
+							"path": [
+								"authentication"
+							]
+						},
+						"description": "This endpoint is responsible for authenticating the integrator with VIDcredentials Studio. It utilizes the OAuth 2.0 client credentials grant type for authentication. The integrator provides a JWT as a client assertion, specifying the desired scope ('studio' or 'auth-service'). Upon successful authentication, the response includes an access token with relevant details such as token type, expiration time, and scope.\n\n- REQUEST:\n    \n    - `clientAssertion: string; (Must be JWT)`\n    - `grantType: string; (Must be client_credentials)`\n    - `clientAssertionType: string; (Must be 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer')`\n    - `scope: string; (Must be one of the following values: 'studio' or 'auth-service')`\n- RESPONSE: 201\n    \n    - `access_token: string;`\n    - `token_type: string;`\n    - `expires_in: number;`\n    - `scope: string;`"
+					},
+					"response": [
+						{
+							"name": "Authentication",
+							"originalRequest": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"clientAssertion\": \"eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJpbnRlZ3JhdG9yLTY5ZTE1MjI1LWZlNmUtNDdiNC1iYjc5LTY0YzIyOTJiODFkZCIsInN1YiI6ImludGVncmF0b3ItNjllMTUyMjUtZmU2ZS00N2I0LWJiNzktNjRjMjI5MmI4MWRkIiwiYXVkIjoiYXV0aC1zZXJ2aWNlIiwiZXhwIjoxNzAwODI2NzY3fQ.kZBW6vv5VZZinHWGicdnaqD1D5vwSxmWUsq_oezJCk34FkiJLMdyoZymebQwTAfbTrBUcFyOR8CHrZSgWYmiXw\",\n    \"grantType\": \"client_credentials\",\n    \"clientAssertionType\": \"urn:ietf:params:oauth:client-assertion-type:jwt-bearer\",\n    \"scope\": \"studio\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "https://staging.vidchain.net/auth-service/authentication",
+									"protocol": "https",
+									"host": [
+										"staging",
+										"vidchain",
+										"net"
+									],
+									"path": [
+										"auth-service",
+										"authentication"
+									]
+								}
+							},
+							"status": "Created",
+							"code": 201,
+							"_postman_previewlanguage": "json",
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json",
+									"name": "Content-Type",
+									"description": "",
+									"type": "text"
+								}
+							],
+							"cookie": [],
+							"body": "{\n    \"access_token\": \"eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJhdXRoLXNlcnZpY2UiLCJzdWIiOiJpbnRlZ3JhdG9yLTY5ZTE1MjI1LWZlNmUtNDdiNC1iYjc5LTY0YzIyOTJiODFkZCIsImF1ZCI6ImF1dGgtc2VydmljZSIsInNjb3BlIjoic3R1ZGlvIiwiZXhwIjoxNzAwODI2Nzg3fQ._wF-yn7Q0x2gKIkGjaUMCBy0vZRpSgOzut68FCw8jMXIUSJ4dIHhWV02NzRAverlWBDTWRmf4vWlp0kMupXLXw\",\n    \"token_type\": \"Bearer\",\n    \"expires_in\": 900,\n    \"scope\": \"studio\"\n}"
+						}
+					]
+				},
+				{
+					"name": "[ADMINISTRATORS] Create Presentation Template",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"scope\": \"Email\",\n    \"presentationTemplateId\": \"9d051d09-5c56-4aba-9a75-dbb95e03caaa\",\n    \"presentationDefinition\": {\n        \"id\": \"bfd1100c-068f-4b74-a66a-9c78fd1652c8\",\n        \"format\": {\n            \"jwt_vc\": {\n                \"alg\": [\n                    \"ES256\"\n                ]\n            },\n            \"jwt_vp\": {\n                \"alg\": [\n                    \"ES256\"\n                ]\n            }\n        },\n        \"input_descriptors\": [\n            {\n                \"id\": \"Credential1\",\n                \"format\": {\n                    \"jwt_vc\": {\n                        \"alg\": [\n                            \"ES256\"\n                        ]\n                    }\n                },\n                \"constraints\": {\n                    \"fields\": [\n                        {\n                            \"path\": [\n                                \"$.vc.type\"\n                            ],\n                            \"filter\": {\n                                \"type\": \"array\",\n                                \"contains\": {\n                                    \"const\": \"VerifiableAttestation\"\n                                }\n                            }\n                        }\n                    ]\n                }\n            },\n            {\n                \"id\": \"Credential2\",\n                \"format\": {\n                    \"jwt_vc\": {\n                        \"alg\": [\n                            \"ES256\"\n                        ]\n                    }\n                },\n                \"constraints\": {\n                    \"fields\": [\n                        {\n                            \"path\": [\n                                \"$.vc.type\"\n                            ],\n                            \"filter\": {\n                                \"type\": \"array\",\n                                \"contains\": {\n                                    \"const\": \"VerifiableAttestation\"\n                                }\n                            }\n                        }\n                    ]\n                }\n            },\n            {\n                \"id\": \"Credential3\",\n                \"format\": {\n                    \"jwt_vc\": {\n                        \"alg\": [\n                            \"ES256\"\n                        ]\n                    }\n                },\n                \"constraints\": {\n                    \"fields\": [\n                        {\n                            \"path\": [\n                                \"$.vc.type\"\n                            ],\n                            \"filter\": {\n                                \"type\": \"array\",\n                                \"contains\": {\n                                    \"const\": \"VerifiableAttestation\"\n                                }\n                            }\n                        }\n                    ]\n                }\n            }\n        ]\n    },\n    \"entityId\": \"e9a80e08-e004-4bdf-b0e2-73d6a1db617b\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{studio_base_path}}/create-presentation-template",
+							"host": [
+								"{{studio_base_path}}"
+							],
+							"path": [
+								"create-presentation-template"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "KeyPair Scripts",
+			"item": [
+				{
+					"name": "Lib Install",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code should be 200\", function () {",
+									"    pm.response.to.have.status(200)",
+									"    pm.environment.set(\"pmlib_code\", pm.response.text())",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									""
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": ""
+						},
+						"url": {
+							"raw": "https://joolfe.github.io/postman-util-lib/dist/bundle.js",
+							"protocol": "https",
+							"host": [
+								"joolfe",
+								"github",
+								"io"
+							],
+							"path": [
+								"postman-util-lib",
+								"dist",
+								"bundle.js"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Client Assertion",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"// Loading the library",
+									"eval(pm.environment.get('pmlib_code'))",
+									"",
+									"",
+									"let pemPrv = pm.environment.get('pem_prv');",
+									"let pemPub = pm.environment.get('pem_pub');",
+									"",
+									"let jwkPrv = pmlib.rs.KEYUTIL.getKey(pemPrv)",
+									"let jwkPub = pmlib.rs.KEYUTIL.getKey(pemPub)",
+									"",
+									"let payload = {",
+									"    'iss': pm.environment.get('integrator_key_id'),",
+									"    'sub': pm.environment.get('integrator_key_id'),",
+									"    'aud': 'auth-service',",
+									"  }",
+									"let jwt = pmlib.jwtSign(jwk = jwkPrv, payload = payload, header = {}, exp = 600, alg = 'RS256')",
+									"pm.environment.set('client_assertion', jwt);",
+									"console.log(jwt)"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://joolfe.github.io/postman-util-lib/dist/fakeresponse.json",
+							"protocol": "https",
+							"host": [
+								"joolfe",
+								"github",
+								"io"
+							],
+							"path": [
+								"postman-util-lib",
+								"dist",
+								"fakeresponse.json"
+							]
+						}
+					},
+					"response": []
+				}
+			],
+			"description": "This folder is provided to generate the _client_assertion_ needed in the authentication request. If you prefer to sign the _client_assertion_ with your own scripts, skip this steps"
+		},
+		{
+			"name": "Authentication",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var responseBody = pm.response.json();",
+							"pm.environment.set('access_token', responseBody.access_token);"
+						],
+						"type": "text/javascript"
+					}
+				},
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							""
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"clientAssertion\": \"{{client_assertion}}\",\n    \"grantType\": \"client_credentials\",\n    \"clientAssertionType\": \"urn:ietf:params:oauth:client-assertion-type:jwt-bearer\",\n    \"scope\": \"studio\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{auth-service_base_path}}/authentication",
+					"host": [
+						"{{auth-service_base_path}}"
+					],
+					"path": [
+						"authentication"
+					]
+				},
+				"description": "This endpoint is responsible for authenticating the integrator with VIDcredentials Studio. It utilizes the OAuth 2.0 client credentials grant type for authentication. The integrator provides a JWT as a client assertion, specifying the desired scope ('studio' or 'auth-service'). Upon successful authentication, the response includes an access token with relevant details such as token type, expiration time, and scope.\n\n- REQUEST:\n    \n    - `clientAssertion: string; (Must be JWT)`\n    - `grantType: string; (Must be client_credentials)`\n    - `clientAssertionType: string; (Must be 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer')`\n    - `scope: string; (Must be one of the following values: 'studio' or 'auth-service')`\n- RESPONSE: 201\n    \n    - `access_token: string;`\n    - `token_type: string;`\n    - `expires_in: number;`\n    - `scope: string;`"
+			},
+			"response": [
+				{
+					"name": "Authentication",
+					"originalRequest": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"clientAssertion\": \"eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJpbnRlZ3JhdG9yLTY5ZTE1MjI1LWZlNmUtNDdiNC1iYjc5LTY0YzIyOTJiODFkZCIsInN1YiI6ImludGVncmF0b3ItNjllMTUyMjUtZmU2ZS00N2I0LWJiNzktNjRjMjI5MmI4MWRkIiwiYXVkIjoiYXV0aC1zZXJ2aWNlIiwiZXhwIjoxNzAwODI2NzY3fQ.kZBW6vv5VZZinHWGicdnaqD1D5vwSxmWUsq_oezJCk34FkiJLMdyoZymebQwTAfbTrBUcFyOR8CHrZSgWYmiXw\",\n    \"grantType\": \"client_credentials\",\n    \"clientAssertionType\": \"urn:ietf:params:oauth:client-assertion-type:jwt-bearer\",\n    \"scope\": \"studio\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "https://staging.vidchain.net/auth-service/authentication",
+							"protocol": "https",
+							"host": [
+								"staging",
+								"vidchain",
+								"net"
+							],
+							"path": [
+								"auth-service",
+								"authentication"
+							]
+						}
+					},
+					"status": "Created",
+					"code": 201,
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json",
+							"name": "Content-Type",
+							"description": "",
+							"type": "text"
+						}
+					],
+					"cookie": [],
+					"body": "{\n    \"access_token\": \"eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJhdXRoLXNlcnZpY2UiLCJzdWIiOiJpbnRlZ3JhdG9yLTY5ZTE1MjI1LWZlNmUtNDdiNC1iYjc5LTY0YzIyOTJiODFkZCIsImF1ZCI6ImF1dGgtc2VydmljZSIsInNjb3BlIjoic3R1ZGlvIiwiZXhwIjoxNzAwODI2Nzg3fQ._wF-yn7Q0x2gKIkGjaUMCBy0vZRpSgOzut68FCw8jMXIUSJ4dIHhWV02NzRAverlWBDTWRmf4vWlp0kMupXLXw\",\n    \"token_type\": \"Bearer\",\n    \"expires_in\": 900,\n    \"scope\": \"studio\"\n}"
+				}
+			]
+		},
+		{
+			"name": "Obtain Credential Type",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var responseBody = pm.response.json();",
+							"console.log(responseBody);",
+							"var credential = responseBody.find((element) => element.type.includes('VIDCredentialStudio'));",
+							"console.log(credential);",
+							"console.log(credential.id);",
+							"pm.environment.set('credential_type_id', credential.id);"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{studio_base_path}}/credential-types",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-types"
+					]
+				},
+				"description": "This endpoint retrieves a list of available credential types supported by VIDcredentials Studio. The response includes details for each credential type, such as a unique identifier (ID) and the type's name. Integrators can use this information to understand the available credential types for further interactions.\n\n- REQUEST:\n- RESPONSE:\n    - `id: string;`\n    - `type: string;`"
+			},
+			"response": [
+				{
+					"name": "Obtain Credential Types",
+					"originalRequest": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://staging-studio.vidchain.net/vidcredentials-studio/api/v1/credential-types",
+							"protocol": "https",
+							"host": [
+								"staging-studio",
+								"vidchain",
+								"net"
+							],
+							"path": [
+								"vidcredentials-studio",
+								"api",
+								"v1",
+								"credential-types"
+							]
+						}
+					},
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json",
+							"name": "Content-Type",
+							"description": "",
+							"type": "text"
+						}
+					],
+					"cookie": [],
+					"body": "[\n    {\n        \"id\": \"07171f68-1824-48e5-84fb-44dfb6822076\",\n        \"type\": \"IntegratorsTestType\"\n    }\n]"
+				}
+			]
+		},
+		{
+			"name": "Obtain Credential Schema",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var responseBody = pm.response.json();",
+							"console.log(responseBody);",
+							"var credential = responseBody.find((element) => element.type === 'VIDCredentialStudio');",
+							"console.log(credential);",
+							"console.log(credential.id);",
+							"pm.environment.set('credential_type_id', credential.id);"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{studio_base_path}}/credential-schema/:id",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-schema",
+						":id"
+					],
+					"variable": [
+						{
+							"key": "id",
+							"value": "4e3bd00f-59c8-47b6-961b-2381d7347b53"
+						}
+					]
+				},
+				"description": "This endpoint retrieves a list of available credential types supported by VIDcredentials Studio. The response includes details for each credential type, such as a unique identifier (ID) and the type's name. Integrators can use this information to understand the available credential types for further interactions.\n\n- REQUEST:\n- RESPONSE:\n    - `id: string;`\n    - `type: string;`"
+			},
+			"response": [
+				{
+					"name": "Obtain Credential Types",
+					"originalRequest": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://staging-studio.vidchain.net/vidcredentials-studio/api/v1/credential-types",
+							"protocol": "https",
+							"host": [
+								"staging-studio",
+								"vidchain",
+								"net"
+							],
+							"path": [
+								"vidcredentials-studio",
+								"api",
+								"v1",
+								"credential-types"
+							]
+						}
+					},
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json",
+							"name": "Content-Type",
+							"description": "",
+							"type": "text"
+						}
+					],
+					"cookie": [],
+					"body": "[\n    {\n        \"id\": \"07171f68-1824-48e5-84fb-44dfb6822076\",\n        \"type\": \"IntegratorsTestType\"\n    }\n]"
+				}
+			]
+		},
+		{
+			"name": "Create Credential SuperAdmin",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"issuanceId\": \"{{$guid}}\",\n    \"credentialTypeId\": \"84c8159f-f42d-4d9d-8d8b-a49e961219dc\",\n    \"recipientDid\": \"did:key:z2dmzD81cgPx8Vki7JbuuMmFYrWPgYoytykUZ3eyqht1j9KbsYjBmMzdkCtXV5XR5Zxrz98YgJxFRaa8v99iPXUFJ9kC2ja3bieKGQfhXUV9VvEW6VnXaExn4krJzJdePkqdgFpAwCSgNckqbbj5zbqpGSvFdH6d8idNQsCUuXJcHhMR24\",\n    \"payload\": {\n        \"name\": \"Isaac\",\n        \"role\": \"superadmin\",\n        \"legalId\": \"1234\",\n        \"entity\": \"Validated ID\"\n    }\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/credentials",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credentials"
+					]
+				},
+				"description": "This endpoint allows integrators to create credentials within VIDcredentials Studio. It requires details such as issuance ID, entity decentralized identifier (DID), credential type ID, recipient DID, and payload. Optionally, integrators can include self-attested parameters and set an expiration date for the credential. The response indicates a successful creation with a status code of 201.\n\n- REQUEST:\n    \n    - `issuanceId: string;`\n    - `entityDid: string;`\n    - `credentialTypeId: string;`\n    - `recipientDid: string;`\n    - `payload: object;`\n    - `[OPTIONAL] selfAttestedParams: string;`\n    - `[OPTIONAL] expirationDate: number;`\n- RESPONSE:\n    - 201 void"
+			},
+			"response": [
+				{
+					"name": "Create Credential",
+					"originalRequest": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"issuanceId\": \"0cfb9ef5-39ed-4ae4-984a-7728563f8e4c\",\n    \"entityDid\": \"did:key:z2dmzD81cgPx8Vki7JbuuMmFYrWPgYoytykUZ3eyqht1j9KbndSbdHLo5bakGn9xHrzDpecsqqQGysoJYjzb9EsEgZe5kYCTy1JyfdDsRVNbNQKFMi6LLd96ctrprdZA1qg38L9wWvEMaiQmSY6UiWa63KxwtaVvqo746DfiK4qjxpxrrQ\",\n    \"credentialTypeId\": \"07171f68-1824-48e5-84fb-44dfb6822076\",\n    \"recipientDid\": \"did:key:z2dmzD81cgPx8Vki7JbuuMmFYrWPgYoytykUZ3eyqht1j9KbpxJV5vVnqxCmQsUCAWUmKDDfJLCDcPxerKtCosqRCkjjZ4tHsM9Ekr6M4JnbUKGTRu2uoy68hwMQHpX7Kyh7BtGqLJpepDdncaPT6RgosTKSb1hJWTuR7vyzMzHap2JEnY\",\n    \"payload\": {\n        \"name\": \"Bianca\",\n        \"surname\": \"Castafiori\"\n    }\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "https://staging-studio.vidchain.net/vidcredentials-studio/api/v1/credentials",
+							"protocol": "https",
+							"host": [
+								"staging-studio",
+								"vidchain",
+								"net"
+							],
+							"path": [
+								"vidcredentials-studio",
+								"api",
+								"v1",
+								"credentials"
+							]
+						}
+					},
+					"status": "Created",
+					"code": 201,
+					"_postman_previewlanguage": "Text",
+					"header": [],
+					"cookie": [],
+					"body": ""
+				}
+			]
+		},
+		{
+			"name": "[ADMINISTRATORS] Create Credential Schema",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"schemaId\": \"{{$guid}}\",\n    \"entityId\": \"716d9dc1-368b-4aba-b26b-89213fd6f047\",\n    \"jsonSchema\": {\n        \"$id\": \"https://example.com/person.schema.json\",\n        \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n        \"title\": \"Person\",\n        \"type\": \"object\",\n        \"properties\": {\n            \"firstName\": {\n                \"type\": \"string\",\n                \"description\": \"The person's first name.\"\n            },\n            \"lastName\": {\n                \"type\": \"string\",\n                \"description\": \"The person's last name.\"\n            },\n            \"age\": {\n                \"description\": \"Age in years which must be equal to or greater than zero.\",\n                \"type\": \"integer\",\n                \"minimum\": 0\n            }\n        }\n    }\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/credential-schema",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-schema"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "[ADMINISTRATORS] Create credential type",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"type\": \"PostmanTestCredentialType\",\n    \"id\": \"11d4ddb9-60c6-4af4-a2c8-bf9a8fcd89b7\",\n    \"template\": [\n        {\n            \"name\": \"PostmanFieldText\",\n            \"fieldType\": \"text\"\n        }\n    ],\n    \"expiration\": {\n        \"expires\": false\n    },\n    \"entityId\": \"dac45abc-0dab-4b17-b4f7-f93294bcbc4b\",\n    \"metadata\": {\n        \"color\": \"hex color\",\n        \"logo\": \"base 64 image\",\n        \"cardImage\": \"base 64 image\",\n        \"fontColor\": \"hex font color\",\n        \"header\": {\n            \"firstLine\": \"EmailCredential\",\n            \"secondLine\": \"email\"\n        }\n    }\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/credential-types",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-types"
+					]
+				}
+			},
+			"response": [
+				{
+					"name": "Creat credential type",
+					"originalRequest": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"PostmanTestCredentialType\",\n  \"id\": \"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29\",\n  \"template\": [{\n  \"name\": \"PostmanFieldText\",\n  \"fieldType\": \"text\"\n    }], \n  \"expiration\": {\n  \"expires\": false\n \n    },\n  \"entityId\": \"dac45abc-0dab-4b17-b4f7-f93294bcbc4b\",\n  \"metadata\" : {\n        \"color\" : \"hex color\",\n        \"logo\" : \"base 64 image\",\n        \"cardImage\" : \"base 64 image\",\n        \"fontColor\" : \"hex font color\",\n        \"header\" : {\n            \"firstLine\" : \"EmailCredential\",\n            \"secondLine\" : \"email\"\n        }\n    }\n\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{studio_base_path}}/create-credential-type",
+							"host": [
+								"{{studio_base_path}}"
+							],
+							"path": [
+								"create-credential-type"
+							]
+						}
+					},
+					"status": "Created",
+					"code": 201,
+					"_postman_previewlanguage": "plain",
+					"header": [
+						{
+							"key": "Date",
+							"value": "Mon, 01 Jul 2024 09:02:21 GMT"
+						},
+						{
+							"key": "Content-Length",
+							"value": "0"
+						},
+						{
+							"key": "Connection",
+							"value": "keep-alive"
+						},
+						{
+							"key": "X-Powered-By",
+							"value": "Express"
+						},
+						{
+							"key": "Vary",
+							"value": "Origin"
+						},
+						{
+							"key": "Access-Control-Allow-Credentials",
+							"value": "true"
+						},
+						{
+							"key": "X-Correlation-Id",
+							"value": "0a4df4df-1f82-4b14-b0ac-349f672f992d"
+						},
+						{
+							"key": "Strict-Transport-Security",
+							"value": "max-age=15724800; includeSubDomains"
+						}
+					],
+					"cookie": [],
+					"body": ""
+				}
+			]
+		},
+		{
+			"name": "[ADMINISTRATORS] Update credential type",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "PUT",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"type\": \"PostmanTestCredentialType\",\n    \"id\": \"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29\",\n    \"template\": [\n        {\n            \"name\": \"PostmanFieldEmail\",\n            \"fieldType\": \"email\"\n        }\n    ],\n    \"expiration\": {\n        \"expires\": false\n    },\n    \"entityId\": \"dac45abc-0dab-4b17-b4f7-f93294bcbc4b\",\n    \"metadata\": {\n        \"color\": \"hex color\",\n        \"logo\": \"base 64 image\",\n        \"cardImage\": \"base 64 image\",\n        \"fontColor\": \"hex font color\",\n        \"header\": {\n            \"firstLine\": \"EmailCredential\",\n            \"secondLine\": \"email\"\n        }\n    }\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/credential-types/97a5ed72-ab49-4f63-ae75-f1d4bddd1c29",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-types",
+						"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29"
+					]
+				}
+			},
+			"response": [
+				{
+					"name": "Update credential type",
+					"originalRequest": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"type\": \"PostmanTestCredentialType\",\n  \"id\": \"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29\",\n  \"template\": [{\n  \"name\": \"PostmanFieldEmail\",\n  \"fieldType\": \"email\"\n    }], \n  \"expiration\": {\n  \"expires\": false\n \n    },\n  \"entityId\": \"dac45abc-0dab-4b17-b4f7-f93294bcbc4b\",\n  \"metadata\" : {\n        \"color\" : \"hex color\",\n        \"logo\" : \"base 64 image\",\n        \"cardImage\" : \"base 64 image\",\n        \"fontColor\" : \"hex font color\",\n        \"header\" : {\n            \"firstLine\" : \"EmailCredential\",\n            \"secondLine\" : \"email\"\n        }\n    }\n\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{studio_base_path}}/update-credential-type/97a5ed72-ab49-4f63-ae75-f1d4bddd1c29",
+							"host": [
+								"{{studio_base_path}}"
+							],
+							"path": [
+								"update-credential-type",
+								"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29"
+							]
+						}
+					},
+					"status": "OK",
+					"code": 200,
+					"_postman_previewlanguage": "plain",
+					"header": [
+						{
+							"key": "Date",
+							"value": "Mon, 01 Jul 2024 09:07:23 GMT"
+						},
+						{
+							"key": "Content-Length",
+							"value": "0"
+						},
+						{
+							"key": "Connection",
+							"value": "keep-alive"
+						},
+						{
+							"key": "X-Powered-By",
+							"value": "Express"
+						},
+						{
+							"key": "Vary",
+							"value": "Origin"
+						},
+						{
+							"key": "Access-Control-Allow-Credentials",
+							"value": "true"
+						},
+						{
+							"key": "X-Correlation-Id",
+							"value": "8530e4cb-05d1-4c8f-9adb-7485f1266afb"
+						},
+						{
+							"key": "Strict-Transport-Security",
+							"value": "max-age=15724800; includeSubDomains"
+						}
+					],
+					"cookie": [],
+					"body": ""
+				}
+			]
+		},
+		{
+			"name": "[ADMINISTRATORS] Delete credential type",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{studio_base_path}}/credential-types/97a5ed72-ab49-4f63-ae75-f1d4bddd1c29",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"credential-types",
+						"97a5ed72-ab49-4f63-ae75-f1d4bddd1c29"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create entity",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJzdHVkaW8tMGZiMzNkODAtMzZmYi00MmFhLTkzODctNDdmYmU2OTU1OTYzIiwic3ViIjoiZTlhODBlMDgtZTAwNC00YmRmLWIwZTItNzNkNmExZGI2MTdiIiwiYXVkIjoic3R1ZGlvLTBmYjMzZDgwLTM2ZmItNDJhYS05Mzg3LTQ3ZmJlNjk1NTk2MyIsInNjb3BlIjoic3R1ZGlvIiwidXNlckluZm8iOnsicm9sZSI6InN1cGVyYWRtaW4iLCJlbnRpdHlJZCI6ImU5YTgwZTA4LWUwMDQtNGJkZi1iMGUyLTczZDZhMWRiNjE3YiIsImVudGl0eU5hbWUiOiJWYWxpZGF0ZWQgSUQiLCJuYW1lIjoiQW1hcmlsaXMgUml2YXMiLCJkaWQiOiJkaWQ6a2V5OnoyZG16RDgxY2dQeDhWa2k3SmJ1dU1tRllyV1BnWW95dHlrVVozZXlxaHQxajlLYnBGYnJhRURucFBVdXpveWhIZ3h3UktqOXBqSmVUaEI0QmI2QzNaZHdGOXkxbW16U3p3UXFBR2pxSm5CRjhZdFRXRjRzWkJFTDc0c01WREN5ZXk2SGpVU25jVFQ4ZnVSSlpEdTNSSFd4S3phb2tabU5SZmZxQXNZd2hldFhGN0FvUkUiLCJsZWdhbElkIjoiMTIzNCJ9LCJleHAiOjE3NDM3NzY5OTd9.TjB0FxI2z02M11xakXJmbdzusr8dxmZTLss55g4_LwWGpdWjg8XtcWv5iKzt9SJn73SCChfOO6j-ZHbPC23_wQ",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"name\": \"test entity 2\",\n  \"nameSlug\": \"test entity 2\",\n  \"icon\": \"icon\",\n  \"callbackUrl\": \"http://localhost:3000/callback\",\n  \"redirectUrls\": [\"http://localhost:3000/redirect-1\"],\n  \"scope\": \"test entity 2\",\n  \"vatNumber\": \"ESX1234567Y\",\n  \"entityId\": \"5da91348-71b6-4877-930d-d923aeb88e43\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/entities",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"entities"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create Wallet",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJzdHVkaW8tMGZiMzNkODAtMzZmYi00MmFhLTkzODctNDdmYmU2OTU1OTYzIiwic3ViIjoiZTlhODBlMDgtZTAwNC00YmRmLWIwZTItNzNkNmExZGI2MTdiIiwiYXVkIjoic3R1ZGlvLTBmYjMzZDgwLTM2ZmItNDJhYS05Mzg3LTQ3ZmJlNjk1NTk2MyIsInNjb3BlIjoic3R1ZGlvIiwidXNlckluZm8iOnsicm9sZSI6InN1cGVyYWRtaW4iLCJlbnRpdHlJZCI6ImU5YTgwZTA4LWUwMDQtNGJkZi1iMGUyLTczZDZhMWRiNjE3YiIsImVudGl0eU5hbWUiOiJWYWxpZGF0ZWQgSUQiLCJuYW1lIjoiTWFyY29zIiwiZGlkIjoiZGlkOmtleTp6MmRtekQ4MWNnUHg4VmtpN0pidXVNbUZZcldQZ1lveXR5a1VaM2V5cWh0MWo5S2JwdHVvREhaTnNMNFhSbk1yTVJlZmkxaEtpazJuYWlYdng4WThZTmNGRGMzWjR4WFR6amFDY3BtV05ocnNOY21wRVVuTTF1N0hTY2lOelY4bm9UN0s3aHdMYmEzQXJGbnJhN0pBdldFSmhISDdCTnEycGM1azNzaDVzaFFkV2M5ZkVjIiwibGVnYWxJZCI6IjEyMzQifSwiZXhwIjoxNzMwOTk2MTQ2fQ.FzEpA1zmOqDJCy4pRBJKl1c_O65bGxR32LmESJPBtpF8S99dlHqqhndkBo0cnFUnkj2wmyBmlSiHaxmbLRQyAA",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"entityId\": \"aeb2d9cc-5519-4735-be59-4ed473d3f788\",\n    \"keyStorageId\": \"4f0632f1-747b-4357-94b6-ff236bf9152e\",\n    \"keyStorageDescription\": \"SQL server ValidatedId\",\n    \"alias\": \"AOC Software\",\n    \"keyManagementServiceId\":\"7078ee8a-33cf-455b-9320-1e307c9ade66\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{studio_base_path}}/wallets",
+					"host": [
+						"{{studio_base_path}}"
+					],
+					"path": [
+						"wallets"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Obtain Credential KeyStorages",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"var responseBody = pm.response.json();",
+							"console.log(responseBody);",
+							"var credential = responseBody.find((element) => element.type === 'VIDCredentialStudio');",
+							"console.log(credential);",
+							"console.log(credential.id);",
+							"pm.environment.set('credential_type_id', credential.id);"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJzdHVkaW8tOWZmZDc1ZWYtOGU2OC00OGIzLWJkMWUtY2NhMGU0Yjc0OWVhIiwic3ViIjoiZTlhODBlMDgtZTAwNC00YmRmLWIwZTItNzNkNmExZGI2MTdiIiwiYXVkIjoic3R1ZGlvLTlmZmQ3NWVmLThlNjgtNDhiMy1iZDFlLWNjYTBlNGI3NDllYSIsInNjb3BlIjoic3R1ZGlvIiwidXNlckluZm8iOnsicm9sZSI6InN1cGVyYWRtaW4iLCJlbnRpdHlJZCI6ImU5YTgwZTA4LWUwMDQtNGJkZi1iMGUyLTczZDZhMWRiNjE3YiIsImVudGl0eU5hbWUiOiJWYWxpZGF0ZWQgSUQiLCJuYW1lIjoiTWFyY29zIiwiZGlkIjoiZGlkOmtleTp6MmRtekQ4MWNnUHg4VmtpN0pidXVNbUZZcldQZ1lveXR5a1VaM2V5cWh0MWo5S2JxM3RxOTlTczRDV0dCNVJIVXNzZ2FlWFgxZXN2VkhydWZKV3oxREFUM2VXNlQyUnpZSHg5WWZ5Mk02TlJ4Nmc2MkJXV2pTcm5laVBKd1BreEVaamdLcGpraTU5amNLQWdyc2RWNDNhbkV0dEF2NlJvUWtSZ0tpeFFxeHVhVmp5UjVOIiwibGVnYWxJZCI6IjEyMzQifSwiZXhwIjoxNzM0MDg2NzQ3fQ.3i3HgCQ_8G_BtI6h_Q74CyvOJOnu4S2haCby_Mz5wxYN875Qc-IwOnELTm6Zm4U5fY6pkG7K25gW_WUjiynNUQ",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{studio_backend_path}}/keyManagementService/a95e7599-4ab9-40c8-b3ab-0174a38726ad/keystorages",
+					"host": [
+						"{{studio_backend_path}}"
+					],
+					"path": [
+						"keyManagementService",
+						"a95e7599-4ab9-40c8-b3ab-0174a38726ad",
+						"keystorages"
+					]
+				},
+				"description": "This endpoint retrieves a list of available credential types supported by VIDcredentials Studio. The response includes details for each credential type, such as a unique identifier (ID) and the type's name. Integrators can use this information to understand the available credential types for further interactions.\n\n- REQUEST:\n- RESPONSE:\n    - `id: string;`\n    - `type: string;`"
+			},
+			"response": [
+				{
+					"name": "Obtain Credential Types",
+					"originalRequest": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "https://staging-studio.vidchain.net/vidcredentials-studio/api/v1/credential-types",
+							"protocol": "https",
+							"host": [
+								"staging-studio",
+								"vidchain",
+								"net"
+							],
+							"path": [
+								"vidcredentials-studio",
+								"api",
+								"v1",
+								"credential-types"
+							]
+						}
+					},
+					"_postman_previewlanguage": "json",
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json",
+							"name": "Content-Type",
+							"description": "",
+							"type": "text"
+						}
+					],
+					"cookie": [],
+					"body": "[\n    {\n        \"id\": \"07171f68-1824-48e5-84fb-44dfb6822076\",\n        \"type\": \"IntegratorsTestType\"\n    }\n]"
+				}
+			]
+		},
+		{
+			"name": "Create did",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{access_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"method\": \"did:ebsi\",\n    \"alias\": \"Pilot Env did\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{backend_base_path}}/wallet/69b439b2-6ffd-4a56-b228-7186b5deff23/did",
+					"host": [
+						"{{backend_base_path}}"
+					],
+					"path": [
+						"wallet",
+						"69b439b2-6ffd-4a56-b228-7186b5deff23",
+						"did"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Generate Did document",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJzdHVkaW8tOWZmZDc1ZWYtOGU2OC00OGIzLWJkMWUtY2NhMGU0Yjc0OWVhIiwic3ViIjoiZTlhODBlMDgtZTAwNC00YmRmLWIwZTItNzNkNmExZGI2MTdiIiwiYXVkIjoic3R1ZGlvLTlmZmQ3NWVmLThlNjgtNDhiMy1iZDFlLWNjYTBlNGI3NDllYSIsInNjb3BlIjoic3R1ZGlvIiwidXNlckluZm8iOnsicm9sZSI6InN1cGVyYWRtaW4iLCJlbnRpdHlJZCI6ImU5YTgwZTA4LWUwMDQtNGJkZi1iMGUyLTczZDZhMWRiNjE3YiIsImVudGl0eU5hbWUiOiJWYWxpZGF0ZWQgSUQiLCJuYW1lIjoiTWFyY29zIiwiZGlkIjoiZGlkOmtleTp6MmRtekQ4MWNnUHg4VmtpN0pidXVNbUZZcldQZ1lveXR5a1VaM2V5cWh0MWo5S2JxM3RxOTlTczRDV0dCNVJIVXNzZ2FlWFgxZXN2VkhydWZKV3oxREFUM2VXNlQyUnpZSHg5WWZ5Mk02TlJ4Nmc2MkJXV2pTcm5laVBKd1BreEVaamdLcGpraTU5amNLQWdyc2RWNDNhbkV0dEF2NlJvUWtSZ0tpeFFxeHVhVmp5UjVOIiwibGVnYWxJZCI6IjEyMzQifSwiZXhwIjoxNzM3OTc0MTEzfQ.24NQznaFm0Fj3x2pBgJ3AQFlF10eoOgC62Gb28ZNiH3_BgPc5ozD0S2iKee_BLXP-9tiQhdZHAY33WQL67DrAA",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{studio_backend_path}}/did/did:web:dev.vidchain.net:api:v1:did-web-resolver:4eee1fb3-e22a-4aeb-8ea7-18bab7c13e2f/didDocument",
+					"host": [
+						"{{studio_backend_path}}"
+					],
+					"path": [
+						"did",
+						"did:web:dev.vidchain.net:api:v1:did-web-resolver:4eee1fb3-e22a-4aeb-8ea7-18bab7c13e2f",
+						"didDocument"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get VIDConnect Credential Types Statistics",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": ""
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "studio_base_path",
+			"value": "https://staging-studio.vidchain.net/vidcredentials-studio/api/v1",
+			"type": "string"
+		},
+		{
+			"key": "auth-service_base_path",
+			"value": "https://staging.vidchain.net/auth-service",
+			"type": "string"
+		},
+		{
+			"key": "access_token",
+			"value": "default",
+			"type": "string"
+		},
+		{
+			"key": "pem_prv",
+			"value": "default",
+			"type": "string"
+		},
+		{
+			"key": "pem_pub",
+			"value": "default",
+			"type": "string"
+		},
+		{
+			"key": "integrator_key_id",
+			"value": "default",
+			"type": "string"
+		},
+		{
+			"key": "client_assertion",
+			"value": "default",
+			"type": "string"
+		},
+		{
+			"key": "pmlib_code",
+			"value": "default"
+		}
+	]
+}
